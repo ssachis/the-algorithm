@@ -1452,3 +1452,63 @@ button, .linkbtn, .cc-card { touch-action: manipulation; }
   .hero-rings { height: 84px; margin-top: 4px; }
   .hero-rings svg { width: 100vw; }
 }
+
+/* ---------- Check a draft (pre-publish) ---------- */
+.landing-sep { margin: 0 8px; font-size: 13px; }
+.pp { max-width: 640px; width: 100%; min-width: 0; margin: 0 auto; padding: 28px 0 64px; }
+.pp-form, .pp-results, .pp-field, .pp-row > * { min-width: 0; }
+.pp-back { display: block; width: fit-content; margin-bottom: 22px; text-decoration: none; }
+.pp > .eyebrow { display: block; }
+.pp-title { font-size: clamp(36px, 5vw, 52px); line-height: 1.05; letter-spacing: -0.02em; margin: 12px 0 12px; }
+.pp-title em { color: var(--water); font-style: italic; }
+.pp-lede { color: var(--ink-2); margin: 0 0 24px; max-width: 520px; }
+.pp-form { display: grid; gap: 16px; }
+.pp-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.pp-field { display: grid; gap: 6px; font-size: 12px; color: var(--ink-3); letter-spacing: .02em; position: relative; }
+.pp-field input {
+  font: inherit; font-size: 15px; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 12px; padding: 11px 14px; width: 100%; min-width: 0;
+  transition: border-color .25s var(--ease), box-shadow .25s var(--ease);
+}
+.pp-field input:focus { outline: 0; border-color: var(--water); box-shadow: 0 0 0 4px rgba(59, 125, 216, .08); background: var(--surface); }
+.pp-hint { justify-self: start; font-size: 12px; }
+.pp-submit { justify-self: start; margin-top: 4px; }
+.pp-loading { text-align: center; margin: 28px 0 0; }
+.pp-loading p { font-size: 13px; margin: 6px 0 0; }
+.pp-results { display: grid; gap: 16px; margin-top: 36px; scroll-margin-top: 16px; }
+.pp-results > *, .pp-checks, .pp-check > div { min-width: 0; }
+.pp-summary h2 { font-size: 30px; margin: 6px 0 4px; letter-spacing: -0.01em; }
+.pp-checks { list-style: none; margin: 4px 0 0; padding: 0; display: grid; }
+.pp-check { display: grid; grid-template-columns: 124px 1fr; gap: 14px; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--line); }
+.pp-check:first-child { border-top: 0; }
+.pp-check b { font-weight: 600; font-size: 14px; }
+.pp-check p { margin: 2px 0 0; font-size: 14px; color: var(--ink-2); overflow-wrap: anywhere; }
+.pp-status { justify-self: start; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+.pp-status.good { background: var(--sage); color: var(--deep); }
+.pp-status.consider { background: var(--mist); color: var(--ink); border: 1px solid var(--pale); }
+.pp-status.unknown { border: 1px dashed var(--line); color: var(--ink-3); }
+.pp-list { margin: 4px 0 0; padding-left: 18px; color: var(--ink-2); font-size: 14px; display: grid; gap: 6px; }
+.pp-titles, .pp-strong { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 10px; }
+.pp-titles li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.pp-titles .serif { font-size: 19px; line-height: 1.3; }
+.pp-strong li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 14px; }
+.pp-strong a { color: var(--ink); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.pp-strong a:hover { color: var(--water); }
+.pp-strong .faint { font-size: 12px; white-space: nowrap; }
+.pp-unknown { background: transparent; box-shadow: none; border-style: dashed; }
+
+@media (max-width: 720px) {
+  .pp { padding: 16px 0 40px; }
+  .pp-back { margin-bottom: 14px; }
+  .pp-lede { font-size: 14px; margin-bottom: 18px; }
+  .pp-field input { font-size: 16px; } /* stops iOS zooming into the field */
+  .pp-row { grid-template-columns: 1fr; gap: 16px; }
+  .pp-submit { justify-self: stretch; padding: 14px 22px; }
+  .pp-check { grid-template-columns: 1fr; gap: 6px; }
+  .pp-summary h2 { font-size: 26px; }
+  .pp-titles li { flex-direction: column; gap: 2px; }
+  .pp-strong li { flex-direction: column; gap: 0; }
+  .pp-strong a { white-space: normal; }
+  .landing-sep { display: none; }
+  .hero-inner > div[style] .linkbtn { display: block; margin: 0 auto 8px; }
+}

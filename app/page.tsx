@@ -14,6 +14,7 @@ import Playbook from "@/components/Playbook";
 import Insights from "@/components/Insights";
 import ShareCard from "@/components/ShareCard";
 import Demography from "@/components/Demography";
+import PrepublishCheck from "@/components/PrepublishCheck";
 import { TwinCard } from "@/components/Sources";
 import type { AnalyzeResponse } from "@/lib/types";
 import { isMarket, type Market } from "@/lib/market";
@@ -21,7 +22,7 @@ import { isMarket, type Market } from "@/lib/market";
 const MARKET_KEY = "wave.market";
 const FEEDBACK_URL = process.env.NEXT_PUBLIC_FEEDBACK_URL ?? "";
 
-type Phase = "idle" | "loading" | "done";
+type Phase = "idle" | "loading" | "done" | "check";
 
 const LOADING_LINES = [
   "Reading the original video…",
@@ -179,11 +180,21 @@ export default function Home() {
               <button className="linkbtn" onClick={() => analyze(DEMO_URL)}>
                 or see an example
               </button>
+              <span className="faint landing-sep" aria-hidden>
+                ·
+              </span>
+              <button className="linkbtn" onClick={() => setPhase("check")}>
+                check a draft before you post
+              </button>
             </div>
           </div>
         </section>
       )}
       {phase === "idle" && <HowItWorks />}
+
+      {phase === "check" && (
+        <PrepublishCheck market={market} exampleUrl={DEMO_URL} onBack={() => setPhase("idle")} />
+      )}
 
       {phase === "loading" && (
         <section className="loading">
