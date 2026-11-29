@@ -1469,3 +1469,7 @@ button, .linkbtn, .cc-card { touch-action: manipulation; }
   .hero-rings { height: 84px; margin-top: 6px; }
   .how { padding-bottom: 2vh; }
 }
+
+/* copyright line under the landing page: small and quiet, never competes with the content */
+.site-foot { text-align: center; font-size: 11px; letter-spacing: .04em; color: var(--ink-3); opacity: .8; margin: 8px 0 0; }
+@media (max-width: 720px) { .site-foot { margin-top: 4px; font-size: 10px; } }

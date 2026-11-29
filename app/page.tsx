@@ -184,6 +184,9 @@ export default function Home() {
         </section>
       )}
       {phase === "idle" && <HowItWorks />}
+      {phase === "idle" && (
+        <footer className="site-foot">&copy; {new Date().getFullYear()} Wave. All rights reserved.</footer>
+      )}
 
       {phase === "loading" && (
         <section className="loading">

@@ -49,3 +49,6 @@ npm run dev
 - Sachi Singh — product, UI, end-to-end flow
 - Melody — backend and data pipeline
 - Khyati — pitch, demo and frontend components
+
+## License
+© 2026 Sachi Singh and the Wave contributors. All rights reserved. See [LICENSE](LICENSE).
