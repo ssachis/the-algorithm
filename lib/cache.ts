@@ -3,6 +3,7 @@
 import { createHash } from "crypto";
 import { mkdir, readFile, writeFile } from "fs/promises";
 import path from "path";
+import { BUNDLED_DEMOS } from "./demos";
 
 const DIR = process.env.VERCEL ? "/tmp/.cache" : path.join(process.cwd(), ".cache");
 
@@ -44,6 +45,7 @@ export function demoFile(videoId: string, market = "global"): string {
   return path.join(process.cwd(), "demo", market === "global" ? `${videoId}.json` : `${videoId}.${market}.json`);
 }
 export async function readDemo<T>(videoId: string, market = "global"): Promise<T | null> {
+  if (market === "global" && BUNDLED_DEMOS[videoId]) return BUNDLED_DEMOS[videoId] as T;
   try {
     return JSON.parse(await readFile(demoFile(videoId, market), "utf8")) as T;
   } catch {
