@@ -1,5 +1,6 @@
 "use client";
-// "Share your wave": downloads a 1080×1350 PNG (LinkedIn / X) of the performance lanes,
+// "Share your wave": makes a 1080×1350 PNG (LinkedIn / X) of the performance lanes. On phones (and browsers
+// that support it) it opens the system share sheet with the image and a link; elsewhere it downloads the PNG.
 // the headline, the top outperformer and the wordmark. Owner: Khyati (issue #5, redone for #25 item 2).
 //
 // Usage: <ShareCard data={data} mode={mode} />
@@ -7,6 +8,9 @@ import { useState } from "react";
 import type { AnalyzeResponse, Video } from "@/lib/types";
 import { formatCount, formatX, perfLevel, PERF_LABEL, type PerfLevel } from "@/lib/score";
 import type { Mode } from "./RippleMap";
+import { SITE_URL } from "@/lib/site";
+
+const SITE_HOST = SITE_URL.replace(/^https?:\/\//, "");
 
 // ---- card geometry ----
 const CARD_W = 1080;
@@ -80,7 +84,23 @@ function placeCards(videos: Video[]) {
 }
 
 /** Builds the standalone 1080×1350 SVG. System fonts only, so the canvas render needs no network. */
-export function buildShareSvg(data: AnalyzeResponse, mode: Mode): string {
+/** The new wordmark (public/wave-logo.png, 724×116) as a data URL, so it can sit inside the SVG card. */
+const LOGO_RATIO = 724 / 116;
+async function logoDataUrl(): Promise<string | null> {
+  try {
+    const blob = await (await fetch("/wave-logo.png")).blob();
+    return await new Promise((resolve) => {
+      const r = new FileReader();
+      r.onload = () => resolve(typeof r.result === "string" ? r.result : null);
+      r.onerror = () => resolve(null);
+      r.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
+}
+
+export function buildShareSvg(data: AnalyzeResponse, mode: Mode, logo: string | null = null): string {
   const { original, similar, query } = data;
   const { placed } = placeCards(similar);
   const top = similar
@@ -122,7 +142,7 @@ export function buildShareSvg(data: AnalyzeResponse, mode: Mode): string {
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_W}" height="${CARD_H}" viewBox="0 0 ${CARD_W} ${CARD_H}">
   <rect width="${CARD_W}" height="${CARD_H}" fill="${PAPER}"/>
-  <text x="80" y="118" font-family="${SANS}" font-size="22" letter-spacing="4" fill="${INK_3}">CREATOR INTELLIGENCE</text>
+  <text x="80" y="118" font-family="${SANS}" font-size="22" letter-spacing="4" fill="${INK_3}">CREATOR INTELLIGENCE · PUBLIC METRICS ONLY</text>
   <text x="80" y="250" font-family="${SERIF}" font-size="92" fill="${INK}" letter-spacing="-1">${headlineTop}</text>
   <text x="80" y="345" font-family="${SERIF}" font-size="92" font-style="italic" fill="${CURRENT}" letter-spacing="-1">${headlineBottom}</text>
   <text x="80" y="402" font-family="${SANS}" font-size="28" fill="${INK_2}">${escapeXml(queryLine)}</text>
@@ -138,14 +158,18 @@ export function buildShareSvg(data: AnalyzeResponse, mode: Mode): string {
   ${topSub ? `<text x="${CARD_W / 2}" y="1255" text-anchor="middle" font-family="${SANS}" font-size="22" fill="${INK_2}">${topSub}</text>` : ""}
 
   <line x1="80" x2="${CARD_W - 80}" y1="1290" y2="1290" stroke="${LINE}" stroke-width="2"/>
-  <text x="80" y="1338" font-family="${SERIF}" font-size="34" fill="${INK}">wave<tspan fill="${CURRENT}">.</tspan></text>
-  <text x="${CARD_W - 80}" y="1338" text-anchor="end" font-family="${SANS}" font-size="20" fill="${INK_3}">Public metrics only</text>
+  ${
+    logo
+      ? `<image href="${logo}" x="80" y="1306" width="${Math.round((logo ? 36 : 0) * LOGO_RATIO)}" height="36"/>`
+      : `<text x="80" y="1338" font-family="${SERIF}" font-size="34" fill="${INK}">wave<tspan fill="${CURRENT}">.</tspan></text>`
+  }
+  <text x="${CARD_W - 80}" y="1334" text-anchor="end" font-family="${SANS}" font-size="24" fill="${INK_3}">Try yours at <tspan fill="${CURRENT}" font-weight="600">${SITE_HOST}</tspan></text>
 </svg>`;
 }
 
 /** Renders the SVG to a PNG blob via an offscreen canvas. */
 export async function renderSharePng(data: AnalyzeResponse, mode: Mode): Promise<Blob> {
-  const svg = buildShareSvg(data, mode);
+  const svg = buildShareSvg(data, mode, await logoDataUrl());
   const img = new Image();
   img.decoding = "sync";
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
@@ -167,15 +191,34 @@ export default function ShareCard({ data, mode }: { data: AnalyzeResponse; mode:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  async function download() {
+  async function share() {
     setBusy(true);
     setError(null);
     try {
       const blob = await renderSharePng(data, mode);
+      const name = `wave-${data.query.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40) || "wave"}.png`;
+
+      // Phones (and some desktop browsers): open the system share sheet with the image and a link.
+      const file = new File([blob], name, { type: "image/png" });
+      const payload = {
+        files: [file],
+        title: "My wave",
+        text: `Same idea, different outcomes. See how your Short stacks up: ${SITE_URL}`,
+      };
+      if (typeof navigator !== "undefined" && navigator.canShare?.(payload)) {
+        try {
+          await navigator.share(payload);
+          return;
+        } catch (e) {
+          if (e instanceof DOMException && e.name === "AbortError") return; // they closed the share sheet
+          // anything else: fall back to a download below
+        }
+      }
+
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `wave-${data.query.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40) || "wave"}.png`;
+      a.download = name;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -189,7 +232,7 @@ export default function ShareCard({ data, mode }: { data: AnalyzeResponse; mode:
 
   return (
     <div className="share">
-      <button className="btn share-btn" onClick={download} disabled={busy}>
+      <button className="btn share-btn" onClick={share} disabled={busy}>
         {busy ? "Making your card…" : <>Share<span className="share-long"> your wave</span></>}
       </button>
       {error && <span className="error">{error}</span>}
