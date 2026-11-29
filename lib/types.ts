@@ -14,6 +14,9 @@ export type Video = {
   likes: number | null; // null when hidden
   comments: number | null; // null when disabled
   subscribers: number | null; // null when hidden
+  country?: string | null; // channel's country code (e.g. "US"), null when the creator didn't set one
+  // Optional (content analysis): thumbnail tags from Grok, only for the strongest/weakest few and only when enabled.
+  thumb?: { face: boolean; textOverlay: boolean; closeUp: boolean; setting: string } | null;
   hashtags: string[];
   // Computed by lib/score.ts
   similarity: number; // 0..1, 1 = the original video
@@ -55,6 +58,7 @@ export type AnalyzeResponse = {
   similar: Video[];
   verdict: Verdict;
   elsewhere?: Twin[]; // optional, up to 4 (see Twin)
+  market?: string; // "global" or a country code the search was limited to (see lib/market.ts)
   generatedAt: string;
   source: "live" | "cache" | "mock";
 };

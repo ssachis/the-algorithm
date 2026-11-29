@@ -1,5 +1,6 @@
 import type { AnalyzeResponse } from "@/lib/types";
 import { formatX } from "@/lib/score";
+import { isMarket, marketName } from "@/lib/market";
 import type { Mode } from "./RippleMap";
 
 // Editorial headline over the canvas: the one thing worth knowing, computed from the numbers.
@@ -15,7 +16,9 @@ export default function Lede({ data, mode, away }: { data: AnalyzeResponse; mode
   return (
     <div className={`cv-lede ${away ? "away" : ""}`} key={mode}>
       <span className="lede-eyebrow">
-        {similar.length} Shorts · same idea{data.source === "mock" ? " · illustrative" : ""}
+        {similar.length} Shorts · same idea
+        {isMarket(data.market) && data.market !== "global" ? ` · popular in ${marketName(data.market)}` : ""}
+        {data.source === "mock" ? " · illustrative" : ""}
       </span>
       <h1 className="lede-title serif">
         {top ? (

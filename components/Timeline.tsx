@@ -1,17 +1,37 @@
 import type { Video } from "@/lib/types";
+import { trendPhase } from "@/lib/insights";
 
 // When each version was posted (x) and how far it beat its creator's reach (dot size).
+// The shaded band is the week around when the strongest versions went up (see trendPhase).
 export default function Timeline({ original, videos }: { original: Video; videos: Video[] }) {
   const all = [original, ...videos];
   const ts = all.map((v) => new Date(v.publishedAt).getTime());
   const lo = Math.min(...ts);
   const hi = Math.max(...ts);
   const maxOp = Math.max(...all.map((v) => v.outperformance ?? 0), 1e-6);
-  const x = (t: number) => 12 + ((t - lo) / Math.max(hi - lo, 1)) * 576;
+  const x = (t: number) => 12 + ((Math.min(Math.max(t, lo), hi) - lo) / Math.max(hi - lo, 1)) * 576;
+  const tp = trendPhase(original, videos);
 
   return (
     <div className="timeline">
+      {tp && (
+        <p className="tl-phase">
+          <span className={`phase-tag ${tp.phase}`}>{tp.phase}</span> {tp.line}
+        </p>
+      )}
       <svg viewBox="0 0 600 70" preserveAspectRatio="none" aria-label="Posting timeline">
+        {tp && (
+          <rect
+            className="tl-peak"
+            x={x(tp.peakStart)}
+            width={Math.max(x(tp.peakEnd) - x(tp.peakStart), 6)}
+            y={8}
+            height={56}
+            rx={6}
+          >
+            <title>When the strongest versions went up</title>
+          </rect>
+        )}
         <line className="tl-axis" x1={12} x2={588} y1={40} y2={40} />
         {videos.map((v) => (
           <circle

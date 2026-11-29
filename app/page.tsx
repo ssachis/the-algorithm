@@ -13,8 +13,13 @@ import Lede from "@/components/Lede";
 import Playbook from "@/components/Playbook";
 import Insights from "@/components/Insights";
 import ShareCard from "@/components/ShareCard";
+import Demography from "@/components/Demography";
 import { TwinCard } from "@/components/Sources";
 import type { AnalyzeResponse } from "@/lib/types";
+import { isMarket, type Market } from "@/lib/market";
+
+const MARKET_KEY = "wave.market";
+const FEEDBACK_URL = process.env.NEXT_PUBLIC_FEEDBACK_URL ?? "";
 
 type Phase = "idle" | "loading" | "done";
 
@@ -25,7 +30,9 @@ const LOADING_LINES = [
   "Laying out your content landscape…",
 ];
 
-const DEMO_URL = "https://youtube.com/shorts/demo";
+// "See an example" opens a real Short preloaded in demo/MRRBEm8c-JI.json (no quota, works offline).
+// Refresh it with: /api/preload?url=https://youtube.com/shorts/MRRBEm8c-JI
+const DEMO_URL = "https://youtube.com/shorts/MRRBEm8c-JI";
 
 export default function Home() {
   const [phase, setPhase] = useState<Phase>("idle");
@@ -39,6 +46,24 @@ export default function Home() {
   const [hidePlaybook, setHidePlaybook] = useState(true);
   const [ledeAway, setLedeAway] = useState(false);
   const [line, setLine] = useState(0);
+  const [market, setMarket] = useState<Market>("global");
+  const [lastUrl, setLastUrl] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+  const [demoError, setDemoError] = useState<string | null>(null);
+
+  // Remember the creator's market between visits (best effort; storage can be unavailable).
+  useEffect(() => {
+    try {
+      const m = localStorage.getItem(MARKET_KEY);
+      if (isMarket(m)) setMarket(m);
+    } catch {}
+  }, []);
+  function pickMarket(m: Market) {
+    setMarket(m);
+    try {
+      localStorage.setItem(MARKET_KEY, m);
+    } catch {}
+  }
 
   useEffect(() => {
     if (phase !== "loading") return;
@@ -46,19 +71,13 @@ export default function Home() {
     return () => clearInterval(t);
   }, [phase]);
 
-  async function analyze(url: string) {
+  async function analyze(url: string, m: Market = market) {
     setError(null);
     setPhase("loading");
     setLine(0);
+    setLastUrl(url);
     try {
-      const res = await fetch("/api/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url }),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error ?? "Something went wrong.");
-      const d = json as AnalyzeResponse;
+      const d = await fetchAnalysis(url, m);
       setData(d);
       setSelectedId(""); // nothing selected by default: the canvas uses the full width
       setHidePlaybook(true);
@@ -72,7 +91,42 @@ export default function Home() {
     }
   }
 
-  const all = data ? [data.original, ...data.similar] : [];
+  async function fetchAnalysis(url: string, m: Market): Promise<AnalyzeResponse> {
+    const res = await fetch("/api/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url, market: m }),
+    });
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error ?? "Something went wrong.");
+    return json as AnalyzeResponse;
+  }
+
+  /** Demography menu: re-run the same Short for another market without leaving the results screen. */
+  async function changeMarket(m: Market) {
+    if (!lastUrl || m === resMarket) return;
+    const prev = market;
+    pickMarket(m);
+    setDemoError(null);
+    setRefreshing(true);
+    try {
+      const d = await fetchAnalysis(lastUrl, m);
+      setData(d);
+      setSelectedId("");
+    } catch (e) {
+      pickMarket(prev);
+      setDemoError(e instanceof Error ? e.message : "Couldn't search that region right now.");
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
+  // The region picked in Demography decides the search; results are shown as returned.
+  const resMarket: Market = isMarket(data?.market) ? (data!.market as Market) : "global";
+  const shownSimilar = data ? data.similar : [];
+  const shown: AnalyzeResponse | null = data ? { ...data, similar: shownSimilar } : null;
+
+  const all = data ? [data.original, ...shownSimilar] : [];
   const selected = all.find((v) => v.id === selectedId) ?? null;
 
   // Esc closes the inspector.
@@ -119,7 +173,7 @@ export default function Home() {
               Find Shorts built around a similar idea, compare how they performed against their creators&apos;
               usual reach, and see what the public data can actually tell you.
             </p>
-            <DropInput onSubmit={analyze} />
+            <DropInput onSubmit={(u) => analyze(u)} />
             {error && <div className="error">{error}</div>}
             <div style={{ marginTop: 18 }}>
               <button className="linkbtn" onClick={() => analyze(DEMO_URL)}>
@@ -140,11 +194,11 @@ export default function Home() {
         </section>
       )}
 
-      {phase === "done" && data && (
+      {phase === "done" && data && shown && (
         <div className="fs">
 
           <div className={`fs-body ${selected || !hidePlaybook ? "with-inspector" : ""}`}>
-            <div className="fs-canvas">
+            <div className={`fs-canvas ${refreshing ? "is-refreshing" : ""}`}>
             <header className="fs-top">
               <a
                 href="/"
@@ -159,6 +213,12 @@ export default function Home() {
               </a>
               <span className="fs-query" />
               <nav className="fs-actions">
+                <Demography
+                  market={resMarket}
+                  onMarket={changeMarket}
+                  busy={refreshing}
+                  error={demoError}
+                />
                 <button
                   className="ghost"
                   aria-pressed={!hidePlaybook && !selected}
@@ -167,28 +227,52 @@ export default function Home() {
                     setHidePlaybook((v) => !v);
                   }}
                 >
-                  Try this next
+                  <span className="nav-long">Try this next</span>
+                  <span className="nav-short">Try next</span>
                 </button>
                 <button className="ghost" aria-pressed={showWhy} onClick={() => setShowWhy((v) => !v)}>
                   Why
                 </button>
-                <ShareCard data={data} mode={mode} />
+                <ShareCard data={shown} mode={mode} />
+                {FEEDBACK_URL && (
+                  <a
+                    className="ghost feedback-btn"
+                    href={FEEDBACK_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="Give feedback"
+                  >
+                    <span className="fb-long">Feedback</span>
+                    <svg className="fb-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
+                      <path
+                        d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"
+                        stroke="currentColor"
+                        strokeWidth="1.7"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </a>
+                )}
                 <button
                   className="ghost"
                   onClick={() => {
                     setPhase("idle");
                     setData(null);
                   }}
+                  aria-label="New search"
                 >
-                  New
+                  <span className="nav-long">New</span>
+                  <svg className="nav-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
+                    <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                  </svg>
                 </button>
               </nav>
             </header>
-              {view === "waves" && <Lede data={data} mode={mode} away={ledeAway} />}
+              {view === "waves" && <Lede data={shown} mode={mode} away={ledeAway} />}
               {view === "waves" ? (
                 <CurrentCanvas
                   original={data.original}
-                  videos={data.similar}
+                  videos={shownSimilar}
                   mode={mode}
                   selectedId={selectedId}
                   onSelect={setSelectedId}
@@ -196,7 +280,7 @@ export default function Home() {
                 />
               ) : view === "grid" ? (
                 <div className="waves-grid">
-                  {[data.original, ...data.similar].map((v) => (
+                  {[data.original, ...shownSimilar].map((v) => (
                     <ShortCard
                       key={v.id}
                       v={v}
@@ -208,9 +292,9 @@ export default function Home() {
                   ))}
                 </div>
               ) : view === "list" ? (
-                <VideoList videos={data.similar} sort={sort} selectedId={selectedId} onSelect={setSelectedId} />
+                <VideoList videos={shownSimilar} sort={sort} selectedId={selectedId} onSelect={setSelectedId} />
               ) : (
-                <Insights original={data.original} videos={data.similar} selectedId={selectedId} onSelect={setSelectedId} />
+                <Insights original={data.original} videos={shownSimilar} selectedId={selectedId} onSelect={setSelectedId} />
               )}
 
 
@@ -237,7 +321,7 @@ export default function Home() {
 
             {!selected && !hidePlaybook && (
               <aside className="fs-inspector" aria-label="Your playbook">
-                <Playbook data={data} onPick={setSelectedId} onClose={() => setHidePlaybook(true)} />
+                <Playbook data={shown} onPick={setSelectedId} onClose={() => setHidePlaybook(true)} />
               </aside>
             )}
             {selected && (
@@ -256,7 +340,7 @@ export default function Home() {
                 ×
               </button>
               <TwinCard twins={data.elsewhere} />
-              <Verdict verdict={data.verdict} original={data.original} videos={data.similar} />
+              <Verdict verdict={data.verdict} original={data.original} videos={shownSimilar} />
               <p className="footer">
                 Public metrics only. We never claim to know YouTube&apos;s internal ranking. Trend context powered by
                 You.com.

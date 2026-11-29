@@ -3,6 +3,7 @@
 // Owner: Khyati (issue #4). Pure interface so Melody can call it from /api/analyze.
 import type { Source, Verdict, Video } from "./types";
 import { formatX } from "./score";
+import { cleanComments, hookType, HOOK_LABEL } from "./content";
 
 const SEARCH_URL = "https://ydc-index.io/v1/search";
 const RESEARCH_URL = "https://api.you.com/v1/research";
@@ -17,7 +18,15 @@ const UNKNOWNS_FALLBACK = [
   "Some of the gap is unexplained variation; we don't call it luck.",
 ];
 
-export type VerdictInput = { query: string; original: Video; similar: Video[] };
+export type VerdictInput = {
+  query: string;
+  original: Video;
+  similar: Video[];
+  /** Optional: trend context already started earlier (it doesn't depend on the numbers), to save time. */
+  trend?: Promise<{ summary: string; sources: Source[] }>;
+  /** Optional: top viewer comments by video id (strongest/weakest few). */
+  comments?: Record<string, string[]>;
+};
 
 // ---------- public API ----------
 
@@ -38,7 +47,7 @@ export async function trendContext(query: string): Promise<{ summary: string; so
   ]);
 
   const sources = dedupe([...asSources(pickHits(searchJson)), ...asSources(answer?.output?.sources)]).slice(0, 4);
-  const summary = typeof answer?.output?.content === "string" ? answer.output.content.trim() : "";
+  const summary = typeof answer?.output?.content === "string" ? stripCitations(answer.output.content) : "";
 
   if (!summary || sources.length === 0) return EMPTY_TREND;
   return { summary, sources };
@@ -50,9 +59,10 @@ export async function buildVerdict(input: VerdictInput): Promise<Verdict> {
   const fallback = fallbackVerdict(input, stats);
   const key = apiKey();
 
+  // "lite" answers in a few seconds; "standard" often ran past the 12s timeout and fell back to numbers only.
   const [trend, answer] = await Promise.all([
-    trendContext(input.query),
-    key ? post(RESEARCH_URL, key, { input: clip(verdictPrompt(input, stats)), research_effort: "standard" }) : null,
+    input.trend ?? trendContext(input.query),
+    key ? post(RESEARCH_URL, key, { input: clip(verdictPrompt(input, stats)), research_effort: "lite" }) : null,
   ]);
 
   const parsed = parseVerdict(answer?.output?.content);
@@ -93,6 +103,23 @@ export async function elsewhere(
     .filter((s) => (seen.has(s.url) ? false : (seen.add(s.url), true)))
     .sort((a, b) => (a.platform === "Web" ? 1 : 0) - (b.platform === "Web" ? 1 : 0))
     .slice(0, 6);
+}
+
+/** Runs one Research API call and returns the first JSON object in the answer, or null on any failure. */
+export async function researchJSON(prompt: string, effort: "lite" | "standard" = "lite"): Promise<Record<string, unknown> | null> {
+  const key = apiKey();
+  if (!key) return null;
+  const answer = await post(RESEARCH_URL, key, { input: clip(prompt), research_effort: effort });
+  const content = answer?.output?.content;
+  if (typeof content !== "string") return null;
+  const a = content.indexOf("{");
+  const b = content.lastIndexOf("}");
+  if (a < 0 || b <= a) return null;
+  try {
+    return JSON.parse(content.slice(a, b + 1));
+  } catch {
+    return null;
+  }
 }
 
 // ---------- numbers (shared by prompt and fallback) ----------
@@ -177,20 +204,29 @@ function verdictPrompt(input: VerdictInput, s: Stats): string {
     durationSec: v.durationSec,
     publishedAt: v.publishedAt.slice(0, 10),
     outperformance: v.outperformance == null ? null : Number(v.outperformance.toFixed(2)),
+    titleHook: HOOK_LABEL[hookType(v.title)],
+    ...(v.thumb ? { thumbnail: v.thumb } : {}),
+    ...(input.comments?.[v.id]?.length ? { viewerComments: cleanComments(input.comments[v.id], 6) } : {}),
   });
   const data = {
     idea: input.query,
     original: { ...row(input.original), views: input.original.views },
     topFive: s.top.map(row),
     bottomFive: s.bottom.map(row),
+    comparedWithCreatorBaseline: input.similar.filter((v) => v.baselineMedian).length,
+    totalSimilar: input.similar.length,
   };
   return [
     "You are writing a short creator briefing about one YouTube Shorts idea.",
     "Use ONLY the numbers in the data below. Outperformance = views divided by the creator's median views on their recent Shorts (or by subscribers when unavailable).",
     "Separate observed facts from possible explanations. Never invent retention, impressions or audience data.",
     "Never claim to know YouTube's internal algorithm. If something cannot be known from public data, say so under unknowns.",
+    "Each row may include titleHook (how the title opens), thumbnail tags (what is visible), and viewerComments (top public comments).",
+    "Compare these between topFive and bottomFive. If viewers of the top five consistently react to something (a moment, the format, relatability), you may name it as one pattern, paraphrased in a few words; never quote a comment at length and never invent reactions.",
+    "Treat comments as audience reactions, not as proof of why a video was distributed.",
     "Return ONLY a JSON object with these keys:",
-    '  "breakoutPatterns": exactly 3 short strings (what the top five share),',
+    '  "breakoutPatterns": exactly 3 short strings (what the top five share). Each must name the numbers it rests on, e.g. "(top five median 52s vs 31s)". If the top and bottom five do not differ on something, do not claim a pattern about it.',
+    "If comparedWithCreatorBaseline is under 5, say the patterns are tentative.",
     '  "timing": one sentence: "early", "peak" or "late" and why,',
     '  "unknowns": 2 or 3 short strings,',
     '  "nextExperiment": one concrete, testable sentence.',
@@ -314,6 +350,16 @@ function median(xs: number[]): number | null {
 
 function clip(s: string): string {
   return s.length > MAX_INPUT_CHARS ? s.slice(0, MAX_INPUT_CHARS) : s;
+}
+
+/** Removes inline citation tags (e.g. "[page4websearch1 page9web2]" or "[1]") that the Research API leaves in text. */
+export function stripCitations(s: string): string {
+  return s
+    .replace(/\s*\[(?:[a-z]*\d+[a-z\d]*[\s,]*)+\]/gi, "")
+    .replace(/\s*\[\s*\]/g, "")
+    .replace(/\s+([.,;:])/g, "$1")
+    .replace(/\s{2,}/g, " ")
+    .trim();
 }
 
 function cap(s: string): string {

@@ -2,6 +2,7 @@ import type { Video } from "@/lib/types";
 import { formatCount, formatX, perfDefinition, perfLevel, perfUnit, PERF_LABEL } from "@/lib/score";
 import { sharedTerms, versusYours } from "@/lib/insights";
 import ShortPlayer from "./ShortPlayer";
+import { countryName } from "@/lib/market";
 
 function ago(iso: string) {
   const d = Math.round((Date.now() - new Date(iso).getTime()) / 86_400_000);
@@ -22,7 +23,7 @@ export default function VideoPanel({ video, original }: { video: Video; original
 
       <h3 className="serif">{title}</h3>
       <div className="faint" style={{ fontSize: 13 }}>
-        {video.channelTitle} · {ago(video.publishedAt)} · {video.durationSec}s
+        {video.channelTitle} · {countryName(video.country)} · {ago(video.publishedAt)} · {video.durationSec}s
       </div>
 
       <div style={{ marginTop: 14 }}>

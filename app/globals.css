@@ -1325,3 +1325,102 @@ button, .linkbtn, .cc-card { touch-action: manipulation; }
   .how-steps { gap: 12px; }
   .how-step { grid-area: auto; opacity: 1; animation: none; }
 }
+
+/* ---------- market chips (Demography menu), feedback button ---------- */
+.market-pick { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin-top: 16px; }
+.market-pick-label { font-size: 12px; color: var(--ink-3); margin-right: 4px; }
+.market-chip {
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink-2);
+  font-size: 12px; padding: 4px 12px; border-radius: 999px;
+  transition: background .25s var(--ease), color .25s var(--ease), border-color .25s var(--ease);
+}
+.market-chip:hover { border-color: var(--water); color: var(--ink); }
+.market-chip[aria-checked="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.feedback-btn { text-decoration: none; padding: 6px 12px; border-radius: 999px; }
+
+/* ---------- confidence + trend phase ---------- */
+.confidence { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin: -2px 0 10px; }
+.conf-pill { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+.conf-pill.low { border: 1px dashed var(--ink-3); color: var(--ink-3); }
+.conf-pill.medium { background: var(--mist); color: var(--ink-2); }
+.conf-pill.high { background: var(--sage); color: var(--deep); }
+.conf-text { font-size: 12px; color: var(--ink-3); }
+.tl-phase { font-size: 13px; color: var(--ink-2); margin: 0 0 6px; }
+.phase-tag { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; padding: 2px 9px; border-radius: 999px; background: var(--mist); color: var(--ink-2); margin-right: 4px; }
+.phase-tag.peak { background: var(--sage); color: var(--deep); }
+.phase-tag.late { border: 1px dashed var(--ink-3); background: transparent; color: var(--ink-3); }
+.tl-peak { fill: var(--pale); opacity: .7; }
+
+/* ---------- Demography menu (results nav) ---------- */
+.demo-menu { position: relative; }
+.demo-pop {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 40; width: 320px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow);
+  padding: 16px 18px; text-align: left; animation: fade-in .25s var(--ease) both;
+}
+.demo-pop h4 { margin: 4px 0 0; font-size: 18px; }
+.demo-pop .market-pick { justify-content: flex-start; margin-top: 12px; }
+.demo-note { font-size: 12px; color: var(--ink-3); margin: 10px 0 0; line-height: 1.45; }
+.demo-err { color: #b44; }
+.demo-spin {
+  display: inline-block; width: 10px; height: 10px; margin-left: 6px; vertical-align: -1px;
+  border: 1.5px solid var(--line); border-top-color: var(--water); border-radius: 50%; animation: demo-spin .8s linear infinite;
+}
+@keyframes demo-spin { to { transform: rotate(360deg); } }
+.fs-canvas.is-refreshing { opacity: .55; transition: opacity .3s var(--ease); pointer-events: none; }
+.demo-caret { margin-left: 6px; vertical-align: 0; transition: transform .25s var(--ease); }
+.demo-caret.open { transform: rotate(180deg); }
+
+
+/* ---------- Demography + feedback: desktop/phone labels ---------- */
+.demo-short, .fb-icon { display: none; }
+.fb-icon { vertical-align: -3px; }
+.demo-menu .ghost { white-space: nowrap; }
+
+@media (max-width: 880px) {
+  /* top bar: Demography shows just the region ("US ▾"), Feedback becomes an icon */
+  .demo-long, .fb-long { display: none; }
+  .demo-short, .fb-icon { display: inline; }
+  .fs-actions { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .fs-actions::-webkit-scrollbar { display: none; }
+  .demo-menu { position: static; }
+
+  /* the Demography panel drops down full width under the top bar */
+  .demo-pop {
+    position: fixed; z-index: 30; left: 10px; right: 10px; width: auto;
+    top: calc(60px + env(safe-area-inset-top));
+    padding: 16px; border-radius: 18px; box-shadow: 0 18px 50px rgba(14, 23, 38, .18);
+  }
+  .demo-pop h4 { font-size: 17px; }
+  .demo-pop .market-pick { gap: 8px; }
+  /* bigger tap targets (at least ~40px tall) */
+  .demo-pop .market-chip { font-size: 14px; padding: 9px 16px; }
+
+  /* headline label can now be long ("· popular in the US"), so let it wrap */
+  .lede-eyebrow { display: block; line-height: 1.5; }
+
+  /* Why sheet: confidence + timing lines stack cleanly */
+  .confidence { gap: 6px; }
+  .conf-text, .tl-phase { font-size: 12.5px; }
+}
+
+/* ---------- top bar fits on phones without scrolling ---------- */
+.nav-short, .nav-icon { display: none; }
+.nav-icon { vertical-align: -3px; }
+.demo-short svg { vertical-align: -3px; }
+.demo-code { margin-left: 4px; }
+@media (max-width: 880px) {
+  .fs-top .wordmark { flex-shrink: 0; }
+  .fs-top .fs-query { display: none; }
+  .fs-actions { margin-left: auto; min-width: 0; }
+  .nav-long { display: none; }
+  .nav-short { display: inline; }
+  .nav-icon { display: inline; }
+  .demo-short { display: inline-flex; align-items: center; }
+}
+@media (max-width: 400px) {
+  .fs-actions .ghost, .fs-actions .share-btn { padding: 8px 6px; }
+}
+
+/* new flat logo (tightly cropped, wider than the old glossy one): a bit shorter so it takes the same room */
+.logo-img { height: .75em; }

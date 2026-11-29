@@ -1,6 +1,7 @@
 // Plain-language facts computed ONLY from returned numbers. No guessing.
 import type { Video } from "./types";
 import { extractHashtags, formatCount, formatX, keywords } from "./score";
+import { hookType, HOOK_LABEL, topHook } from "./content";
 
 const median = (xs: number[]) => {
   if (!xs.length) return 0;
@@ -40,6 +41,32 @@ export function observedFacts(original: Video, similar: Video[]): string[] {
     facts.push(
       `Top performers gain a median of ${formatCount(median(top.map((v) => v.viewsPerDay)))} views a day; yours gains ${formatCount(original.viewsPerDay)}.`
     );
+  }
+  // Content: how titles open, and (when tagged) what thumbnails show. Strongest 5 vs weakest 5.
+  const ranked = similar
+    .filter((v) => v.outperformance != null)
+    .sort((a, b) => (b.outperformance ?? 0) - (a.outperformance ?? 0));
+  const bottom = ranked.slice(-5);
+  if (top.length >= 3 && bottom.length >= 3 && ranked.length >= 8) {
+    const th = topHook(top);
+    const inBottom = th ? bottom.filter((v) => hookType(v.title) === th.hook).length : 0;
+    // Only worth saying when the strongest and weakest actually differ.
+    if (th && th.hook !== "statement" && th.n >= 2 && th.n - inBottom >= 2) {
+      const yours = hookType(original.title) === th.hook ? "Yours does too." : `Yours opens with ${HOOK_LABEL[hookType(original.title)]}.`;
+      facts.push(
+        `${th.n} of the ${top.length} strongest titles open with ${HOOK_LABEL[th.hook]}, against ${inBottom} of the ${bottom.length} weakest. ${yours}`
+      );
+    }
+    const tagged = (vs: Video[]) => vs.filter((v) => v.thumb);
+    const tt = tagged(top);
+    const tb = tagged(bottom);
+    if (tt.length >= 3 && tb.length >= 3) {
+      const face = (vs: Video[]) => vs.filter((v) => v.thumb!.face).length;
+      const text = (vs: Video[]) => vs.filter((v) => v.thumb!.textOverlay).length;
+      facts.push(
+        `Thumbnails: ${face(tt)} of ${tt.length} strongest show a face (${face(tb)} of ${tb.length} weakest); ${text(tt)} of ${tt.length} use big text on the image (${text(tb)} of ${tb.length} weakest).`
+      );
+    }
   }
   facts.push(`Compared against ${similar.length} similar Shorts found by title and hashtag overlap.`);
   return facts;
@@ -85,4 +112,70 @@ export function versusYours(original: Video, v: Video): string[] {
   if (r1 != null && r2 != null) out.push(`${r1.toFixed(1)}% likes per view, yours ${r2.toFixed(1)}%`);
 
   return out;
+}
+
+// ---------- trend lifecycle ----------
+
+const WEEK = 7 * 86_400_000;
+
+export type TrendPhase = {
+  phase: "early" | "peak" | "late";
+  peakStart: number; // ms, start of the busiest breakout week
+  peakEnd: number;
+  weeksFromPeak: number; // negative = before the peak
+  firstDaysBefore: number; // how many days before yours the earliest similar Short went up
+  line: string;
+};
+
+/**
+ * Where the original landed in the idea's lifecycle, from upload dates only.
+ * Peak = the week centred on the median upload date of the 5 strongest relative performers
+ * (the same anchor as the "you posted N days after the median top performer" fact, so the two always agree).
+ * Needs at least 5 similar Shorts and 3 with a relative-performance number; returns null otherwise.
+ */
+export function trendPhase(original: Video, similar: Video[]): TrendPhase | null {
+  const top = topOutperformers(similar);
+  if (similar.length < 5 || top.length < 3) return null;
+  const t = (v: Video) => new Date(v.publishedAt).getTime();
+  const mid = median(top.map(t));
+  const peakStart = mid - WEEK / 2;
+  const peakEnd = mid + WEEK / 2;
+  const t0 = t(original);
+  const weeksFromPeak =
+    t0 < peakStart ? -Math.max(1, Math.round((mid - t0) / WEEK)) : t0 > peakEnd ? Math.max(1, Math.round((t0 - mid) / WEEK)) : 0;
+  const phase = weeksFromPeak < 0 ? "early" : weeksFromPeak > 0 ? "late" : "peak";
+  const firstDaysBefore = Math.round((t0 - Math.min(...similar.map(t))) / 86_400_000);
+  const d = (ms: number) => new Date(ms).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const n = Math.abs(weeksFromPeak);
+  const wk = `${n} week${n === 1 ? "" : "s"}`;
+  const range = `${d(peakStart)}–${d(peakEnd)}`;
+  const line =
+    phase === "peak"
+      ? `You posted in the same week as the strongest versions (${range}).`
+      : phase === "early"
+        ? `You posted about ${wk} before the strongest versions went up (${range}).`
+        : `You posted about ${wk} after the strongest versions went up (${range}).`;
+  return { phase, peakStart, peakEnd, weeksFromPeak, firstDaysBefore, line };
+}
+
+// ---------- how much to trust the comparison ----------
+
+export type Evidence = {
+  level: "low" | "medium" | "high";
+  withBaseline: number; // compared against the creator's own recent Shorts
+  subsOnly: number; // compared against subscriber count only (weaker)
+  none: number; // no comparison possible (hidden subscribers, no baseline)
+  text: string;
+};
+
+/** Confidence is about sample size and comparison quality, not about whether the model sounds sure. */
+export function evidenceStrength(similar: Video[]): Evidence {
+  const withBaseline = similar.filter((v) => v.baselineMedian).length;
+  const subsOnly = similar.filter((v) => !v.baselineMedian && v.outperformance != null).length;
+  const none = similar.length - withBaseline - subsOnly;
+  const level = withBaseline >= 10 ? "high" : withBaseline >= 5 ? "medium" : "low";
+  const parts = [`${withBaseline} compared with their creator's usual`];
+  if (subsOnly) parts.push(`${subsOnly} by subscribers only`);
+  if (none) parts.push(`${none} with no comparison`);
+  return { level, withBaseline, subsOnly, none, text: `Based on ${similar.length} Shorts: ${parts.join(", ")}.` };
 }

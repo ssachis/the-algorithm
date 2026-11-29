@@ -5,6 +5,13 @@ import { outperformance, similarity, viewsPerDay } from "./score";
 
 type Raw = Omit<Video, "similarity" | "outperformance" | "viewsPerDay" | "url" | "thumbnail">;
 
+// Fictional channel countries (null = creator didn't set one) and creator baselines
+// (median views on their recent Shorts; null = not enough recent Shorts, falls back to views ÷ subs).
+const COUNTRY: (string | null)[] = ["US", "US", "GB", "US", "IN", null, "US", "IN", "US", "GB", "CA", "IN", "US", null, "US"];
+const BASELINE: (number | null)[] = [
+  9_500, 12_000, 140_000, 520_000, 6_200, null, 22_000, 4_800, 60_000, 11_000, 52_000, null, 190_000, null, 7_000,
+];
+
 const NOW = new Date("2026-11-22T12:00:00Z").getTime();
 const daysAgo = (d: number) => new Date(NOW - d * 86_400_000).toISOString();
 
@@ -19,6 +26,9 @@ const original: Raw = {
   likes: 61,
   comments: 4,
   subscribers: 1_800,
+  country: "US",
+  baselineMedian: 1_100,
+  baselineN: 8,
   hashtags: ["#5amclub", "#morningroutine"],
 };
 
@@ -49,6 +59,9 @@ const raw: Raw[] = [
   likes: likes as number,
   comments: Math.round((likes as number) / 18),
   subscribers: subscribers as number,
+  country: COUNTRY[i],
+  baselineMedian: BASELINE[i],
+  baselineN: BASELINE[i] ? 10 : 0,
   hashtags: ((title as string).match(/#\w+/g) ?? []).map((h) => h.toLowerCase()),
 }));
 
@@ -58,7 +71,7 @@ function enrich(v: Raw, ref: Raw): Video {
     url: `https://youtube.com/shorts/${v.id}`,
     thumbnail: null,
     similarity: v.id === ref.id ? 1 : similarity(ref, v),
-    outperformance: outperformance(v.views, v.subscribers),
+    outperformance: v.baselineMedian ? v.views / v.baselineMedian : outperformance(v.views, v.subscribers),
     viewsPerDay: viewsPerDay(v.views, v.publishedAt, NOW),
   };
 }

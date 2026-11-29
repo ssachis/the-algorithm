@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { LOGO_DATA_URL, LOGO_SIZE } from "@/lib/logo-data";
 
 export const alt = "Wave — Same idea. Different outcomes.";
 export const size = { width: 1200, height: 630 };
@@ -19,7 +20,9 @@ async function loadFont(family: string, text: string): Promise<ArrayBuffer | nul
 
 export default async function Image() {
   const tagline = "Same idea. Different outcomes.";
-  const [serif, sans] = await Promise.all([loadFont("Instrument+Serif", "wave."), loadFont("Inter", tagline)]);
+  const sans = await loadFont("Inter", tagline);
+  const logoW = 620;
+  const logoH = Math.round((logoW * LOGO_SIZE.height) / LOGO_SIZE.width);
   const rings = [100, 170, 240, 310, 380];
 
   return new ImageResponse(
@@ -50,19 +53,9 @@ export default async function Image() {
             }}
           />
         ))}
-        <div
-          style={{
-            display: "flex",
-            fontFamily: serif ? "Instrument Serif" : "serif",
-            fontSize: 200,
-            lineHeight: 1,
-            letterSpacing: "-0.02em",
-            color: "#0D1B2A",
-          }}
-        >
-          wave<span style={{ color: "#3B7DD8", marginLeft: -4 }}>.</span>
-        </div>
-        <div style={{ display: "flex", marginTop: 28, fontFamily: sans ? "Inter" : "sans-serif", fontSize: 36, color: "#4A5868" }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={LOGO_DATA_URL} width={logoW} height={logoH} alt="wave" />
+        <div style={{ display: "flex", marginTop: 40, fontFamily: sans ? "Inter" : "sans-serif", fontSize: 36, color: "#4A5868" }}>
           {tagline}
         </div>
       </div>
@@ -71,7 +64,6 @@ export default async function Image() {
       ...size,
       fonts: [
         ...(sans ? [{ name: "Inter", data: sans, weight: 400 as const, style: "normal" as const }] : []),
-        ...(serif ? [{ name: "Instrument Serif", data: serif, weight: 400 as const, style: "normal" as const }] : []),
       ],
     }
   );

@@ -39,10 +39,13 @@ export async function cached<T>(key: string, fn: () => Promise<T>): Promise<{ va
   return { value, hit: false };
 }
 
-/** Committed, preloaded demo results: demo/<videoId>.json */
-export async function readDemo<T>(videoId: string): Promise<T | null> {
+/** Committed, preloaded demo results: demo/<videoId>.json (global) or demo/<videoId>.<market>.json */
+export function demoFile(videoId: string, market = "global"): string {
+  return path.join(process.cwd(), "demo", market === "global" ? `${videoId}.json` : `${videoId}.${market}.json`);
+}
+export async function readDemo<T>(videoId: string, market = "global"): Promise<T | null> {
   try {
-    return JSON.parse(await readFile(path.join(process.cwd(), "demo", `${videoId}.json`), "utf8")) as T;
+    return JSON.parse(await readFile(demoFile(videoId, market), "utf8")) as T;
   } catch {
     return null;
   }

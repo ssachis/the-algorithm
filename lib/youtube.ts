@@ -90,8 +90,9 @@ export async function getVideos(ids: string[]): Promise<RawVideo[]> {
 }
 
 /** search.list for short videos. 100 quota units per call, so it is always cached. */
-export async function searchShorts(query: string, max = 25): Promise<string[]> {
-  const { value } = await cached(`search:${query}:${max}`, () =>
+export async function searchShorts(query: string, max = 25, regionCode?: string): Promise<string[]> {
+  const region = regionCode && regionCode !== "global" ? regionCode : undefined;
+  const { value } = await cached(`search:${query}:${max}:${region ?? "global"}`, () =>
     call(
       "search",
       {
@@ -102,6 +103,7 @@ export async function searchShorts(query: string, max = 25): Promise<string[]> {
         relevanceLanguage: "en",
         maxResults: String(max),
         q: `${query} #shorts`,
+        ...(region ? { regionCode: region } : {}),
       },
       100
     )
@@ -112,22 +114,29 @@ export async function searchShorts(query: string, max = 25): Promise<string[]> {
 /** channels.list in batches of 50. Hidden subscriber counts become null. Also returns uploads playlists. */
 export async function getChannels(
   channelIds: string[]
-): Promise<{ subs: Record<string, number | null>; uploads: Record<string, string> }> {
+): Promise<{
+  subs: Record<string, number | null>;
+  uploads: Record<string, string>;
+  country: Record<string, string | null>;
+}> {
   const ids = Array.from(new Set(channelIds.filter(Boolean)));
   const subs: Record<string, number | null> = {};
   const uploads: Record<string, string> = {};
+  const country: Record<string, string | null> = {};
   for (let i = 0; i < ids.length; i += 50) {
     const batch = ids.slice(i, i + 50);
-    const { value } = await cached(`channels2:${batch.join(",")}`, () =>
-      call("channels", { part: "statistics,contentDetails", id: batch.join(","), maxResults: "50" }, 1)
+    // part=snippet adds the channel's country at no extra quota cost (channels.list is 1 unit either way).
+    const { value } = await cached(`channels3:${batch.join(",")}`, () =>
+      call("channels", { part: "snippet,statistics,contentDetails", id: batch.join(","), maxResults: "50" }, 1)
     );
     for (const it of value.items ?? []) {
       subs[it.id] = it.statistics?.hiddenSubscriberCount ? null : num(it.statistics?.subscriberCount);
       const up = it.contentDetails?.relatedPlaylists?.uploads;
       if (up) uploads[it.id] = up;
+      country[it.id] = typeof it.snippet?.country === "string" ? it.snippet.country.toUpperCase() : null;
     }
   }
-  return { subs, uploads };
+  return { subs, uploads, country };
 }
 
 export async function getSubscribers(channelIds: string[]): Promise<Record<string, number | null>> {
@@ -143,5 +152,26 @@ export async function getRecentUploadIds(playlistId: string, max = 15): Promise<
     return (value.items ?? []).map((it: any) => it.contentDetails?.videoId).filter(Boolean);
   } catch {
     return []; // a missing/private uploads playlist just means no baseline
+  }
+}
+
+/**
+ * Top comments by relevance (commentThreads.list = 1 quota unit). Plain text only.
+ * Comments disabled, private or any error -> [] (never fails the analysis).
+ */
+export async function getTopComments(videoId: string, max = 20): Promise<string[]> {
+  try {
+    const { value } = await cached(`comments:${videoId}:${max}`, () =>
+      call(
+        "commentThreads",
+        { part: "snippet", videoId, order: "relevance", textFormat: "plainText", maxResults: String(max) },
+        1
+      )
+    );
+    return (value.items ?? [])
+      .map((it: any) => it.snippet?.topLevelComment?.snippet?.textDisplay)
+      .filter((t: unknown): t is string => typeof t === "string" && t.trim() !== "");
+  } catch {
+    return [];
   }
 }

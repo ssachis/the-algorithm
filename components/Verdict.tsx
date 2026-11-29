@@ -1,5 +1,5 @@
 import type { Verdict as V, Video } from "@/lib/types";
-import { observedFacts } from "@/lib/insights";
+import { evidenceStrength, observedFacts } from "@/lib/insights";
 import Timeline from "./Timeline";
 
 /** Minimum similar Shorts needed before breakouts and timing can show a real pattern. */
@@ -23,6 +23,7 @@ export default function Verdict({
   }
 
   const facts = observedFacts(original, videos);
+  const ev = evidenceStrength(videos);
   return (
     <section className="verdict">
       <div className="results-head" style={{ marginTop: 56 }}>
@@ -46,6 +47,10 @@ export default function Verdict({
         <div className="card card-pad rise d2">
           <span className="bucket-tag hypothesis">Hypotheses</span>
           <h4 className="serif">What might explain it</h4>
+          <div className="confidence" title="Confidence depends on how many Shorts we could compare with their creator's own recent Shorts.">
+            <span className={`conf-pill ${ev.level}`}>{ev.level} confidence</span>
+            <span className="conf-text">{ev.text}</span>
+          </div>
           <ul>
             {verdict.breakoutPatterns.map((p, i) => (
               <li key={i}>{p}</li>
@@ -86,7 +91,10 @@ export default function Verdict({
           <span className="eyebrow">Timing</span>
           <h4 className="serif">When each version landed</h4>
           <Timeline original={original} videos={videos} />
-          <div className="definition">Dot size = views vs. the creator's usual. Outlined dot = your Short.</div>
+          <div className="definition">
+            Dot size = views vs. the creator&apos;s usual. Outlined dot = your Short. Shaded band = the week around
+            when the 5 strongest versions went up.
+          </div>
         </div>
       </div>
 
