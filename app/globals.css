@@ -1452,3 +1452,8 @@ button, .linkbtn, .cc-card { touch-action: manipulation; }
   .hero-rings { height: 84px; margin-top: 4px; }
   .hero-rings svg { width: 100vw; }
 }
+
+/* mobile: bigger headline ("See where your idea travels.") */
+@media (max-width: 720px) {
+  .hero h1 { font-size: clamp(44px, 12.6vw, 56px); line-height: 1.02; }
+}
