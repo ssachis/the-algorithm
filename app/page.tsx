@@ -170,8 +170,8 @@ export default function Home() {
               <em>travels.</em>
             </h1>
             <p className="lede">
-              Find Shorts built around a similar idea, compare how they performed against their creators&apos;
-              usual reach, and see what the public data can actually tell you.
+              Find YouTube Shorts built around the same idea, discover how yours stacks up, and see what the
+              algorithm can truly tell you.
             </p>
             <DropInput onSubmit={(u) => analyze(u)} />
             {error && <div className="error">{error}</div>}
