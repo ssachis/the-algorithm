@@ -1457,3 +1457,15 @@ button, .linkbtn, .cc-card { touch-action: manipulation; }
 @media (max-width: 720px) {
   .hero h1 { font-size: clamp(44px, 12.6vw, 56px); line-height: 1.02; }
 }
+
+/* mobile landing: keep the hero + steps together as one block, centred in the screen
+   (instead of the hero centred on its own and the steps pinned to the bottom with a gap) */
+@media (max-width: 720px) {
+  .hero { flex: 0 0 auto; margin-top: auto; justify-content: flex-start; padding-top: 0; }
+  .hero-rings { margin-top: 14px; height: 110px; }
+  .how { margin: 6px auto auto; padding-bottom: 5vh; }
+}
+@media (max-width: 720px) and (max-height: 700px) {
+  .hero-rings { height: 84px; margin-top: 6px; }
+  .how { padding-bottom: 2vh; }
+}
